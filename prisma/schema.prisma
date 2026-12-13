@@ -1,0 +1,227 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  name         String
+  email        String    @unique
+  phone        String?
+  passwordHash String?   @map("password_hash")
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  orders         Order[]
+  addresses      Address[]
+  passwordResets PasswordResetToken[]
+
+  @@map("users")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tokenHash], map: "password_reset_tokens_hash_idx")
+  @@index([userId], map: "password_reset_tokens_user_idx")
+  @@map("password_reset_tokens")
+}
+
+model Address {
+  id        String  @id @default(uuid()) @db.Uuid
+  userId    String  @map("user_id") @db.Uuid
+  label     String  @default("Home")
+  name      String
+  phone     String?
+  address   String
+  address2  String?
+  city      String
+  state     String?
+  pin       String
+  country   String  @default("India")
+  isDefault Boolean @default(false) @map("is_default")
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "addresses_user_idx")
+  @@map("addresses")
+}
+
+model Category {
+  id        String @id
+  label     String
+  emoji     String?
+  image     String?
+  blurb     String?
+  sortOrder Int    @default(0) @map("sort_order")
+
+  @@map("categories")
+}
+
+model GiftPerson {
+  id        String @id
+  label     String
+  text      String?
+  image     String?
+  sortOrder Int    @default(0) @map("sort_order")
+
+  @@map("gift_persons")
+}
+
+model Occasion {
+  id        String  @id
+  label     String
+  image     String?
+  featured  Boolean @default(false)
+  sortOrder Int     @default(0) @map("sort_order")
+
+  @@map("occasions")
+}
+
+model PriceBand {
+  id        String  @id
+  label     String
+  minPrice  Int     @default(0) @map("min_price")
+  maxPrice  Int?    @map("max_price")
+  sortOrder Int     @default(0) @map("sort_order")
+
+  @@map("price_bands")
+}
+
+model Product {
+  id            String      @id
+  name          String
+  shortDesc     String?     @map("short_desc")
+  description   String?
+  price         Int
+  originalPrice Int         @map("original_price")
+  rating        Decimal     @default(0) @db.Decimal(2, 1)
+  reviewCount   Int         @default(0) @map("review_count")
+  sold          Int         @default(0)
+  createdAt     DateTime?   @map("created_at") @db.Date
+  badge         String?
+  image         String?
+  gallery       String[]    @default([])
+  tags          String[]    @default([])
+  features      String[]    @default([])
+  specs         Json        @default("{}")
+  perfectFor    String[]    @default([]) @map("perfect_for")
+  categories    String[]    @default([])
+  forWho        String[]    @default([]) @map("for_who")
+  occasions     String[]    @default([])
+  vendorId      String?     @map("vendor_id")
+  vendor        Vendor?     @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  reviews       Review[]
+  orderItems    OrderItem[]
+
+  @@index([price], map: "products_price_idx")
+  @@index([rating], map: "products_rating_idx")
+  @@index([sold], map: "products_sold_idx")
+  @@index([vendorId], map: "products_vendor_idx")
+  @@map("products")
+}
+
+model Vendor {
+  id           String    @id
+  name         String
+  tagline      String?
+  city         String?
+  story        String?
+  since        String?
+  image        String?
+  specialties  String[]  @default([])
+  sortOrder    Int       @default(0) @map("sort_order")
+  products     Product[]
+
+  @@map("vendors")
+}
+
+model Review {
+  id        Int      @id @default(autoincrement())
+  productId String?  @map("product_id")
+  name      String
+  city      String?
+  stars     Int
+  text      String
+  featured  Boolean  @default(false)
+  product   Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId], map: "reviews_product_idx")
+  @@index([featured], map: "reviews_featured_idx")
+  @@map("reviews")
+}
+
+model Order {
+  id             String      @id
+  userId         String?     @map("user_id") @db.Uuid
+  name           String
+  email          String
+  phone          String?
+  address        String?
+  address2       String?
+  city           String?
+  state          String?
+  pin            String?
+  country        String?     @default("India")
+  notes          String?
+  shippingMethod String      @default("standard") @map("shipping_method")
+  paymentMethod  String      @default("demo") @map("payment_method")
+  billingSame    Boolean     @default(true) @map("billing_same")
+  billing        Json?
+  subtotal       Int
+  shipping       Int
+  total          Int
+  status         String      @default("placed")
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  user           User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  items          OrderItem[]
+
+  @@index([email], map: "orders_email_idx")
+  @@map("orders")
+}
+
+model OrderItem {
+  id        Int      @id @default(autoincrement())
+  orderId   String   @map("order_id")
+  productId String?  @map("product_id")
+  name      String
+  qty       Int
+  price     Int
+  lineTotal Int      @map("line_total")
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@map("order_items")
+}
+
+model Subscriber {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("subscribers")
+}
+
+model ContactMessage {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String
+  message   String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("contact_messages")
+}
+
+model StoreSetting {
+  key   String @id
+  value Json
+
+  @@map("store_settings")
+}
